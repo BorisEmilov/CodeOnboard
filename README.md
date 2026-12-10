@@ -1,93 +1,93 @@
 # CodeOnboard
 
-Backend para entender repositorios de GitHub que no conoces. Le pasas la URL de un repo y una rama, se descarga el código, lo trocea, genera embeddings y los guarda en Supabase para poder hacerle preguntas después con un LLM.
+A backend for getting to grips with GitHub repos you don't know yet. You give it a repo URL and a branch; it pulls the code, splits it into chunks, generates embeddings and stores them in Supabase so you can ask an LLM questions about the codebase later.
 
-La idea salió de lo que cuesta entrar en un proyecto nuevo: leer carpetas a ciegas hasta encontrar dónde está la lógica que importa.
+The idea came from how long it takes to get into a new project: clicking through folders blind until you find where the logic that matters actually lives.
 
-> Está en desarrollo. Todavía no hay API HTTP (`src/index.ts` está vacío); por ahora solo existen los servicios y repositorios.
+> Work in progress. There's no HTTP API yet (`src/index.ts` is empty); for now it's just the services and repositories.
 
-## Cómo funciona
+## How it works
 
-1. `GithubActions` lee el árbol del repo con una sola llamada a la API de GitHub, se queda con los archivos de lenguajes conocidos (ignora binarios, symlinks y archivos de más de 200 KB) y los descarga con un máximo de 5 peticiones a la vez.
-2. Los proyectos, ramas y archivos se guardan en Postgres con Prisma.
-3. Cada archivo se corta en trozos de ~1000 caracteres con 250 de solapamiento. El corte intenta caer en límites de funciones o clases, no en mitad de una línea.
-4. Los embeddings se generan en local con `Xenova/all-MiniLM-L6-v2` (transformers.js), así que esta parte no necesita ninguna API de pago.
-5. Los trozos y sus vectores se mandan a Supabase con la función `document_chuncks`.
+1. `GithubActions` reads the repo tree in a single GitHub API call, keeps files in languages it recognises (skipping binaries, symlinks and anything over 200 KB) and downloads them, at most 5 requests at a time.
+2. Projects, branches and files are stored in Postgres through Prisma.
+3. Each file is split into ~1000-character chunks with a 250-character overlap. The splitter tries to cut at function or class boundaries rather than mid-line.
+4. Embeddings are generated locally with `Xenova/all-MiniLM-L6-v2` (transformers.js), so this step doesn't need a paid API.
+5. Chunks and their vectors are sent to Supabase through the `document_chuncks` function.
 
-Para volver a sincronizar una rama, `FileService.updateFiles` compara el `sha` de cada archivo con lo que hay en la base y solo vuelve a procesar los que cambiaron. Los archivos borrados del repo también se borran de la base.
+To re-sync a branch, `FileService.updateFiles` compares each file's `sha` with what's in the database and only reprocesses the ones that changed. Files deleted from the repo are deleted from the database too.
 
 ## Stack
 
 - Node 24, TypeScript, Express 5
-- Prisma 7 sobre PostgreSQL
-- Supabase para los vectores
-- Redis (el servicio está listo, todavía no se usa)
-- Octokit para la API de GitHub
-- transformers.js para embeddings y js-tiktoken para contar tokens
-- Cualquier API compatible con OpenAI para el chat (por defecto Groq)
+- Prisma 7 on PostgreSQL
+- Supabase for the vectors
+- Redis (the service is set up but not used yet)
+- Octokit for the GitHub API
+- transformers.js for embeddings, js-tiktoken for token counting
+- Any OpenAI-compatible API for chat (Groq by default)
 
-## Puesta en marcha
+## Getting started
 
-Necesitas Node 24+, PostgreSQL, Redis y un proyecto de Supabase.
+You'll need Node 24+, PostgreSQL, Redis and a Supabase project.
 
 ```bash
 npm install
 cp .env.example .env
 ```
 
-Rellena el `.env`:
+Fill in `.env`:
 
-| Variable | Para qué |
+| Variable | What it's for |
 | --- | --- |
-| `DATABASE_URL` | Postgres que usa Prisma |
-| `GITHUB_TOKEN` | Opcional, pero sin token GitHub solo deja 60 peticiones por hora |
-| `REDIS_URL` | Por defecto `redis://localhost:6379` |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API en Supabase |
-| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | El proveedor del LLM |
-| `AI_EMBEDDING_MODEL` | Modelo de embeddings de Hugging Face |
+| `DATABASE_URL` | The Postgres database Prisma uses |
+| `GITHUB_TOKEN` | Optional, but without a token GitHub only allows 60 requests an hour |
+| `REDIS_URL` | Defaults to `redis://localhost:6379` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API in Supabase |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Your LLM provider |
+| `AI_EMBEDDING_MODEL` | Hugging Face embedding model |
 
-Aplica las migraciones:
+Run the migrations:
 
 ```bash
 npx prisma migrate deploy
 ```
 
-En Supabase tiene que existir la función `document_chuncks(p_document_id, p_chunks)` y una tabla con una columna `vector(384)`, que es la dimensión de MiniLM. De momento eso no está en el repo, así que hay que crearlo a mano desde el editor SQL.
+Supabase needs a `document_chuncks(p_document_id, p_chunks)` function and a table with a `vector(384)` column (384 is MiniLM's dimension). That SQL isn't in the repo yet, so you'll have to create it by hand in the SQL editor.
 
-La primera vez que se generen embeddings se descarga el modelo de Hugging Face, así que esa primera ejecución tarda un poco más.
+The first time embeddings are generated, the model is downloaded from Hugging Face, so that first run takes a bit longer.
 
 ## Scripts
 
 ```bash
-npm run dev          # modo desarrollo con recarga
-npm run build        # compila a dist/
-npm start            # arranca lo compilado
-npm run db:migrate   # crea una migración nueva a partir del schema
-npm run db:studio    # abre Prisma Studio para ver la base
+npm run dev          # dev mode with reload
+npm run build        # compile to dist/
+npm start            # run the compiled build
+npm run db:migrate   # create a new migration from the schema
+npm run db:studio    # open Prisma Studio to browse the database
 ```
 
-## Estructura
+## Layout
 
 ```
 src/
-  AI/RAG/          troceado, embeddings y tokenizer
-  AI/Usage/        registro de uso y coste del LLM
-  githubActions/   todo lo que habla con GitHub
-  Project/         crear un proyecto e indexar su primera rama
+  AI/RAG/          chunking, embeddings and tokenizer
+  AI/Usage/        LLM usage and cost tracking
+  githubActions/   everything that talks to GitHub
+  Project/         create a project and index its first branch
   Branch/
-  File/            CRUD de archivos y resincronización
+  File/            file CRUD and re-sync
   PrismaService.ts, RedisService.ts, SupabaseService.ts, OctokitService.ts
 prisma/
   schema.prisma
   migrations/
 ```
 
-Los servicios se crean una sola vez al arrancar y se pasan por constructor a las clases que los necesitan. No hay contenedor de inyección de dependencias, se hace a mano.
+Services are created once at startup and passed through constructors to the classes that need them. There's no DI container; it's wired up by hand.
 
-## Pendiente
+## TODO
 
-- API HTTP con Express
-- Endpoint de preguntas sobre el repo (búsqueda en los vectores + LLM)
-- Meter en el repo el SQL de la función y la tabla de Supabase
-- Repos de más de ~100.000 archivos: GitHub corta el árbol y ahora mismo se lanza un error
+- HTTP API with Express
+- Endpoint for asking questions about a repo (vector search + LLM)
+- Add the Supabase function and table SQL to the repo
+- Repos with more than ~100,000 files: GitHub truncates the tree and right now that throws an error
 - Tests
