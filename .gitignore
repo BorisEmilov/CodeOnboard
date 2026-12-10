@@ -1,0 +1,51 @@
+# Dependencias y build
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# Variables de entorno y secretos (solo se publica .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+credentials*.json
+service-account*.json
+secrets/
+
+# Prisma: cliente generado y bases locales
+src/generated/
+*.db
+*.db-journal
+
+# Supabase CLI (estado local y secretos)
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+
+# Volcados y backups de base de datos
+*.sql.gz
+*.dump
+dump.rdb
+backups/
+
+# Caché de modelos de IA descargados
+.cache/
+/models/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor y sistema
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
