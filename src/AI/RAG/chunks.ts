@@ -45,7 +45,8 @@ export class Chuncks {
             const chunckText = text.slice(start, end).trim();
             if (chunckText) chunks.push({ index: chunks.length, text: chunckText, start, end })
 
-            if (end >= text.length) start = end - overlap;
+            if (end >= text.length) break;
+            start = Math.max(end - overlap, start + 1);
         }
 
         return chunks;

@@ -1,13 +1,12 @@
-import { file } from "zod";
 import { File } from "../File/file.entity.js";
 import { PrismaService } from "../PrismaService.js";
 import { Branch } from "./branch.entity.js";
 
 export interface IBranchRepository {
     createBranch(branchName: string, projectId: string): Promise<Branch>;
-    getAllBranchFiles(branchName: string, projectId: string, userId: string): Promise<File[]>;
-    getBranchById(userId: string, brnachId: string): Promise<Branch>;
-    getBranchByName(userId: string, branchName: string): Promise<Branch>;
+    getAllBranchFiles(branchName: string, projectId: string, userId: string): Promise<{id: string, files: File[]}>;
+    getBranchById(userId: string, branchId: string): Promise<Branch>;
+    getBranchByName(userId: string, projectId: string, branchName: string): Promise<Branch | null>;
     deleteBranch(userId: string, branchId: string): Promise<void>;
 }
 
@@ -20,40 +19,36 @@ export class BranchRepository implements IBranchRepository {
         return new Branch(response);
     }
 
-    async getAllBranchFiles(branchName: string, projectId: string, userId: string): Promise<File[]> {
+    async getAllBranchFiles(branchName: string, projectId: string, userId: string): Promise<{id: string, files: File[]}> {
         const response = await this.db.branch.findFirst({
             where: { branchName, projectId },
-            include: { project: { select: { userId: true } } }
+            include: { project: { select: { userId: true } }, files: true }
         });
-        if (!response) throw new Error();
-        if (response.project.userId !== userId) throw new Error();
-        const branch = await this.db.branch.findUnique({
-            where: { id: response.id },
-            include: { files: true }
-        });
-        const files = branch?.files
-        if(!files || files.length === 0) return [];
-        return files.map(f => new File(f));
+        if (!response) throw new Error(`Branch not found: ${branchName}`);
+        if (response.project.userId !== userId) throw new Error('Unauthorized');
+        return {
+            id: response.id,
+            files: response.files.map(f => new File(f))
+        };
     }
 
-    async getBranchById(userId: string, brnachId: string): Promise<Branch> {
+    async getBranchById(userId: string, branchId: string): Promise<Branch> {
         const response = await this.db.branch.findFirst({
-            where: {id: brnachId},
+            where: {id: branchId},
             include: {project: {select: {userId: true}}}
         });
-        if(userId !== response?.project.userId) throw new Error('Unauthorized');
+        if (!response) throw new Error(`Branch not found: ${branchId}`);
+        if (userId !== response.project.userId) throw new Error('Unauthorized');
         const {project, ...branch} = response;
         return new Branch(branch)
     }
 
-    async getBranchByName(userId: string, branchName: string): Promise<Branch> {
+    async getBranchByName(userId: string, projectId: string, branchName: string): Promise<Branch | null> {
         const response = await this.db.branch.findFirst({
-            where: {branchName},
-            include: {project: {select: {userId: true}}}
+            where: {branchName, projectId, project: {userId}}
         });
-        if(userId !== response?.project.userId) throw new Error('Unauthorized');
-        const {project, ...branch} = response;
-        return new Branch(branch)
+        if (!response) return null;
+        return new Branch(response)
     }
 
     async deleteBranch(userId: string, branchId: string): Promise<void> {
@@ -61,7 +56,8 @@ export class BranchRepository implements IBranchRepository {
             where: {id: branchId},
             include: {project: {select: {userId: true}}}
         });
-        if(userId !== response?.project.userId) throw new Error('Unauthorized');
+        if (!response) throw new Error(`Branch not found: ${branchId}`);
+        if (userId !== response.project.userId) throw new Error('Unauthorized');
         await this.db.branch.delete({ where: {id: response.id} });
     }
 }

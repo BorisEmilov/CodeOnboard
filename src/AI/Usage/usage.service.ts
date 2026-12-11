@@ -11,7 +11,7 @@ export interface UsageRecord {
   createdAt: Date;
 }
 
-export class Usage {
+export class UsageService {
 
     constructor(
         private readonly usageRepo: UsageRepository,

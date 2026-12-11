@@ -14,7 +14,7 @@ import { ProjectRepository } from "./project.repository.js";
 
 export interface IProjectService {
     createProjectAndBranch(userId: string, url: string, branch: string): Promise<{
-        project: Project, branch: Branch, files: number, sucess: number, failed: File[]
+        project: Project, branch: Branch, files: number, success: number, failed: File[]
     }>;
 }
 
@@ -32,13 +32,17 @@ export class ProjectService implements IProjectService {
     ) { }
 
     async createProjectAndBranch(userId: string, url: string, branch: string): Promise<{
-        project: Project, branch: Branch, files: number, sucess: number, failed: File[]
+        project: Project, branch: Branch, files: number, success: number, failed: File[]
     }> {
         const { owner, repo } = this.gitActions.parseUrl(url);
         const loadedRepo = await this.gitActions.loadRepo({ owner, repo }, branch);
 
+
         const parsedProject = createProjectSchema.safeParse({ name: repo, repoOwner: owner });
         if (!parsedProject.success) throw new Error('Data error');
+
+        const existingProject = await this.projectRepo.getProjectByName(userId, parsedProject.data.name);
+        if(existingProject) throw new Error(`Project ${parsedProject.data.name} alredy exists`);
 
         const newProject = await this.projectRepo.createProject(parsedProject.data, userId);
         const newBranch = await this.branchRepo.createBranch(branch, newProject.id);
@@ -100,12 +104,12 @@ export class ProjectService implements IProjectService {
 
             successfullUpload++;
         }
-        
+
         return { 
             project: newProject, 
             branch: newBranch, 
             files: loadedRepo.length, 
-            sucess: successfullUpload, 
+            success: successfullUpload, 
             failed: failedFilesToUplad 
         };
     }

@@ -1,11 +1,11 @@
 import { PrismaService } from "../PrismaService.js";
-import { createFileDto, updateFileDto, updateFileSchema } from "./file.dtos.js";
+import { createFileDto, createFileSchema, updateFileDto, updateFileSchema } from "./file.dtos.js";
 import { File } from "./file.entity.js";
 
 
 
 export interface IFileRepository {
-    createFile(dto: createFileDto, userId: string): Promise<File>
+    createFile(dto: createFileDto, branchId: string): Promise<File>
     findDocumentsByIds(ids: string[]): Promise<File[]>;
     getFileByPath(path: string, branchId: string, userOwnerId: string): Promise<File>;
     // getFileByName(name: string, branchId: string): Promise<File>;
@@ -18,7 +18,10 @@ export class FileRepository implements IFileRepository {
     constructor(private readonly db: PrismaService) { }
 
     async createFile(dto: createFileDto, branchId: string): Promise<File> {
-        const file = await this.db.file.create({ data: { ...dto, branchId } });
+
+        const parsedData = createFileSchema.safeParse(dto);
+        if(!parsedData.success) throw new Error('Error in data format');
+        const file = await this.db.file.create({ data: { ...parsedData.data, branchId } });
         if (!file) throw new Error();
         return new File(file);
     }

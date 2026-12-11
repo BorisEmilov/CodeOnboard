@@ -38,7 +38,7 @@ export interface IGithubActions {
     parseUrl(input: string): { owner: string, repo: string };
     listFiles({ owner, repo }: RepoRef, ref: string): Promise<FileNode[]>;
     getFileCode({ owner, repo }: RepoRef, sha: string): Promise<string | null>;
-    loadRepo(ref: RepoRef, branch: 'main'): Promise<RepoFile[]>
+    loadRepo(ref: RepoRef, branch: string): Promise<File[]>
 }
 
 
