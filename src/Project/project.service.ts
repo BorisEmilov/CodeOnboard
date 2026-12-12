@@ -95,7 +95,8 @@ export class ProjectService implements IProjectService {
 
             const {error} = await this.supabase.rpc('document_chuncks', {
                 p_document_id: file.id,
-                p_chunks: payload
+                p_chunks: payload,
+                p_user_id: userId
             })
             if(error) {
                 failedFilesToUplad.push(f);

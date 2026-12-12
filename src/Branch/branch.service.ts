@@ -86,7 +86,8 @@ export class BranchService {
 
                 const { error } = await this.supabase.rpc('document_chuncks', {
                     p_document_id: newFile.id,
-                    p_chunks: payload
+                    p_chunks: payload,
+                    p_user_id: userId
                 });
 
                 if (error) {
