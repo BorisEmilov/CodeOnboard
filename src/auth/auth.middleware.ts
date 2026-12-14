@@ -15,7 +15,7 @@ export function createAuthMiddleware(tokens: TokenService): RequestHandler {
     return (req: Request, res: Response, next: NextFunction) => {
         const header = req.headers.authorization;
         if (!header?.startsWith("Bearer ")) {
-            res.status(401).json({ error: "Missing access token" });
+            res.status(401).json({ msg: "Missing access token" });
             return;
         }
         try {
@@ -23,7 +23,7 @@ export function createAuthMiddleware(tokens: TokenService): RequestHandler {
             req.user = { id: payload.sub, role: payload.role };
             next();
         } catch {
-            res.status(401).json({ error: "Invalid or expired access token" });
+            res.status(401).json({ msg: "Invalid or expired access token" });
         }
     };
 }

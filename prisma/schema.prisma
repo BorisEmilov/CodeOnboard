@@ -43,6 +43,7 @@ model Project {
   branches Branch[]
 
   @@index([userId])
+  @@unique([userId, repoOwner, name])
 }
 
 model Branch {
@@ -85,5 +86,7 @@ model Usage {
   updatedAt      DateTime  @updatedAt
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, model])
 }
 

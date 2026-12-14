@@ -1,6 +1,7 @@
 import { PrismaService } from "../PrismaService.js";
 import { createUserDto } from "./user.dto.js";
 import { User } from "./user.entity.js";
+import { AppError } from "../AppError.js";
 
 
 export interface IUserRepository {
@@ -17,7 +18,7 @@ export class UserRepository implements IUserRepository {
         const response = await this.db.user.create({
             data: {...dto, hashedPassword}
         });
-        if(!response) throw new Error('Error creating user');
+        if(!response) throw new AppError(500, 'Error creating user');
         return new User(response);
     }
 
@@ -25,7 +26,7 @@ export class UserRepository implements IUserRepository {
         const response = await this.db.user.findUnique({
             where: {id}
         });
-        if(!response) throw new Error('User not found');
+        if(!response) throw new AppError(404, 'User not found');
         return new User(response);
     }
 
@@ -33,7 +34,7 @@ export class UserRepository implements IUserRepository {
         const response = await this.db.user.findUnique({
             where: {email}
         });
-        if(!response) throw new Error('User not found');
+        if(!response) throw new AppError(404, 'User not found');
         return new User(response);
     }
 

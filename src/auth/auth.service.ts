@@ -1,15 +1,10 @@
 import { Prisma } from "@prisma/client";
-import { UserRepository } from "./user.repository.js";
+import { UserRepository } from "../User/user.repository.js";
 import { PasswordService } from "./password.service.js";
 import { TokenService, TokenPair } from "./token.service.js";
 import { registerDto, loginDto } from "./auth.dto.js";
-import { User } from "./user.entity.js";
-
-export class AuthError extends Error {
-    constructor(message: string, public readonly status: number) {
-        super(message);
-    }
-}
+import { User } from "../User/user.entity.js";
+import { AppError } from "../AppError.js";
 
 export type PublicUser = Omit<User, "hashedPassword">;
 
@@ -45,7 +40,7 @@ export class AuthService implements IAuthService {
             user = await this.userRepo.createUser({ ...userData, email: userData.email.toLowerCase() }, hashedPassword);
         } catch (e) {
             if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-                throw new AuthError("Email already registered", 409);
+                throw new AppError(409, "Email already registered");
             }
             throw e;
         }
@@ -63,7 +58,7 @@ export class AuthService implements IAuthService {
         }
 
         const ok = await this.passwords.verify(dto.password, user?.hashedPassword ?? await this.dummyHash);
-        if (!user || !ok) throw new AuthError("Invalid email or password", 401);
+        if (!user || !ok) throw new AppError(401, "Invalid credentials");
 
         const tokens = await this.tokens.issue(user.id, user.role);
         return { user: this.toPublic(user), ...tokens };
@@ -76,7 +71,7 @@ export class AuthService implements IAuthService {
         try {
             user = await this.userRepo.getUserById(userId);
         } catch {
-            throw new AuthError("User not found", 401);
+            throw new AppError(401, "User not found");
         }
         // se vuelve a leer el rol desde la DB por si cambió
         return this.tokens.issue(user.id, user.role);

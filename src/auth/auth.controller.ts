@@ -1,8 +1,9 @@
 import { Router, json, type Request, type Response } from "express";
-import { ZodError, type ZodType } from "zod";
-import { AuthService, AuthError } from "./auth.service.js";
-import { TokenError } from "./token.service.js";
+import { type ZodType } from "zod";
+import { validate } from "../common.dto.js";
+import { AuthService } from "./auth.service.js";
 import { registerSchema, loginSchema, refreshSchema } from "./auth.dto.js";
+import { AppError } from "../AppError.js";
 
 // Montar con: app.use("/auth", new AuthController(authService).router)
 export class AuthController {
@@ -18,18 +19,14 @@ export class AuthController {
     private handle<T>(schema: ZodType<T>, fn: (dto: T) => Promise<unknown>, status = 200) {
         return async (req: Request, res: Response) => {
             try {
-                const dto = schema.parse(req.body ?? {});
+                const dto = validate(schema, req.body);
                 res.status(status).json(await fn(dto));
             } catch (e) {
-                if (e instanceof ZodError) {
-                    res.status(400).json({ error: "Invalid body", issues: e.issues });
-                } else if (e instanceof AuthError) {
-                    res.status(e.status).json({ error: e.message });
-                } else if (e instanceof TokenError) {
-                    res.status(401).json({ error: e.message });
+                if (e instanceof AppError) {
+                    res.status(e.statusCode).json({ msg: e.message });
                 } else {
                     console.error(e);
-                    res.status(500).json({ error: "Internal server error" });
+                    res.status(500).json({ msg: "Internal server error" });
                 }
             }
         };

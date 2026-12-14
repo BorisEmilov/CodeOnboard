@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createUserSchema } from "./user.dto.js";
+import { createUserSchema } from "../User/user.dto.js";
 
 export const registerSchema = createUserSchema.extend({
     password: z.string().min(8).max(128),

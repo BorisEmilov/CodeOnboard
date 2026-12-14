@@ -1,7 +1,7 @@
 import { Chuncks } from "../AI/RAG/chunks.js"
 import { Embedder } from "../AI/RAG/embedder.js"
 import { Tokenizer } from "../AI/RAG/tokenizer.js"
-import { createFileSchema } from "../File/file.dtos.js"
+import { createFileSchema } from "../File/file.dto.js"
 import { File } from "../File/file.entity.js"
 import { FileRepository } from "../File/file.repository.js"
 import { GithubActions } from "../githubActions/github.actions.js"
@@ -10,15 +10,19 @@ import { ProjectRepository } from "../Project/project.repository.js"
 import { SupabaseService } from "../SupabaseService.js"
 import { Branch } from "./branch.entity.js"
 import { BranchRepository } from "./branch.repository.js"
+import { AppError } from "../AppError.js";
 
 
 export interface IBranchService {
     newBranch(projectId: string, userId: string, branch: string): Promise<{
         project: Project, branch: Branch, files: number, success: number
-    }>
+    }>;
+    getAllBranchFiles(branchName: string, projectId: string, userId: string): Promise<{id: string, files: File[]}>;
+    getBranchById(userId: string, branchId: string): Promise<Branch>;
+    deleteBranch(userId: string, branchId: string): Promise<void>;
 }
 
-export class BranchService {
+export class BranchService implements IBranchService {
     constructor(
         private readonly projectRepo: ProjectRepository,
         private readonly branchRepo: BranchRepository,
@@ -30,13 +34,13 @@ export class BranchService {
         private readonly supabase: SupabaseService
     ) { }
 
-    async newBranch(projectId: string, repoUrl: string, userId: string, branch: string): Promise<{
+    async newBranch(projectId: string, userId: string, branch: string): Promise<{
         project: Project, branch: Branch, files: number, success: number, failed: File[]
     }> {
         const project = await this.projectRepo.getProject(userId, projectId);
-        if (!project) throw new Error('Project not found');
+        if (!project) throw new AppError(404, 'Project not found');
 
-        if (await this.branchRepo.getBranchByName(userId, project.id, branch)) throw new Error('Branch already exists');
+        if (await this.branchRepo.getBranchByName(userId, project.id, branch)) throw new AppError(409, 'Branch already exists');
 
         const loadedRepo = await this.gitActions.loadRepo({
             owner: project.repoOwner,
@@ -110,5 +114,18 @@ export class BranchService {
             success: successfullUpload,
             failed: failedFilesToUplad 
         };
+    }
+
+    async getAllBranchFiles(branchName: string, projectId: string, userId: string): Promise<{id: string, files: File[]}> {
+        return await this.branchRepo.getAllBranchFiles(branchName, projectId, userId);
+    }
+
+    async getBranchById(userId: string, branchId: string): Promise<Branch> {
+        return await this.branchRepo.getBranchById(userId, branchId);
+    }
+
+    async deleteBranch(userId: string, branchId: string): Promise<void> {
+        const fileIds = await this.branchRepo.deleteBranch(userId, branchId);
+        await this.supabase.deleteDocuments(fileIds, userId);
     }
 }

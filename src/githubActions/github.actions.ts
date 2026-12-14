@@ -3,6 +3,7 @@ import pLimit from "p-limit";
 import { OctokitService } from "../OctokitService.js";
 import path from "node:path";
 import { File } from "../File/file.entity.js";
+import { AppError } from "../AppError.js";
 
 
 
@@ -77,7 +78,7 @@ export class GithubActions implements IGithubActions {
             .trim()
             .match(/^(?:https?:\/\/github\.com\/|git@github\.com:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/.*)?$/);
 
-        if (!m) throw new Error(`URL de GitHub inválida: ${input}`);
+        if (!m) throw new AppError(400, 'Invalid GitHub URL');
         return { owner: m[1], repo: m[2] };
     }
 
@@ -89,7 +90,7 @@ export class GithubActions implements IGithubActions {
             recursive: 'true'
         });
         if (data.truncated) {
-            throw new Error(`The tree of ${owner}/${repo} is too big and GitHub returns it truncated`);
+            throw new AppError(422, 'Repository too large');
         }
 
         return data.tree

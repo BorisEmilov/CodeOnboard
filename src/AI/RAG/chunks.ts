@@ -1,3 +1,4 @@
+import { AppError } from "../../AppError.js";
 
 export interface IChunk {
     index: number
@@ -30,7 +31,7 @@ export class Chuncks {
 
     chunkText(text: string, maxChars: number, overlap: number): IChunk[] {
 
-        if (overlap >= maxChars) throw new Error('Overlap should be < to maxChars');
+        if (overlap >= maxChars) throw new AppError(500, 'Overlap must be less than maxChars');
 
         let chunks: IChunk[] = [];
         let start = 0;

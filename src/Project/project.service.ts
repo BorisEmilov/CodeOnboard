@@ -3,19 +3,25 @@ import { Embedder } from "../AI/RAG/embedder.js";
 import { Tokenizer } from "../AI/RAG/tokenizer.js";
 import { Branch } from "../Branch/branch.entity.js";
 import { BranchRepository } from "../Branch/branch.repository.js";
-import { createFileSchema } from "../File/file.dtos.js";
+import { createFileSchema } from "../File/file.dto.js";
 import { File } from "../File/file.entity.js";
 import { FileRepository } from "../File/file.repository.js";
 import { GithubActions } from "../githubActions/github.actions.js";
 import { SupabaseService } from "../SupabaseService.js";
-import { createProjectSchema } from "./project.dtos.js";
+import { createProjectSchema } from "./project.dto.js";
 import { Project } from "./project.entity.js";
 import { ProjectRepository } from "./project.repository.js";
+import { AppError } from "../AppError.js";
 
 export interface IProjectService {
     createProjectAndBranch(userId: string, url: string, branch: string): Promise<{
         project: Project, branch: Branch, files: number, success: number, failed: File[]
     }>;
+    getProject(userId: string, projectId: string): Promise<Project>;
+    getProjectsByName(userId: string, projectName: string, owner?: string): Promise<Project[]>;
+    getAllOwnerProjects(userId: string, owner: string): Promise<Project[]>;
+    getAllUserProjects(userId: string): Promise<Project[]>;
+    deleteProject(projectId: string, userId: string): Promise<void>;
 }
 
 
@@ -35,14 +41,15 @@ export class ProjectService implements IProjectService {
         project: Project, branch: Branch, files: number, success: number, failed: File[]
     }> {
         const { owner, repo } = this.gitActions.parseUrl(url);
-        const loadedRepo = await this.gitActions.loadRepo({ owner, repo }, branch);
 
-
+        // validaciones antes de descargar el repo de GitHub
         const parsedProject = createProjectSchema.safeParse({ name: repo, repoOwner: owner });
-        if (!parsedProject.success) throw new Error('Data error');
+        if (!parsedProject.success) throw new AppError(400, 'Invalid project data');
 
-        const existingProject = await this.projectRepo.getProjectByName(userId, parsedProject.data.name);
-        if(existingProject) throw new Error(`Project ${parsedProject.data.name} alredy exists`);
+        const existingProject = await this.projectRepo.getProjectByRepo(userId, parsedProject.data.repoOwner, parsedProject.data.name);
+        if(existingProject) throw new AppError(409, 'Project already exists');
+
+        const loadedRepo = await this.gitActions.loadRepo({ owner, repo }, branch);
 
         const newProject = await this.projectRepo.createProject(parsedProject.data, userId);
         const newBranch = await this.branchRepo.createBranch(branch, newProject.id);
@@ -62,43 +69,43 @@ export class ProjectService implements IProjectService {
                 failedFilesToUplad.push(f);
                 continue;
             }
-            const file = await this.fileRepo.createFile(dto.data, newBranch.id);
+            try {
+                const file = await this.fileRepo.createFile(dto.data, newBranch.id);
 
-            if(!file){
-                failedFilesToUplad.push(f);
-                continue;
-            }
+                // * supabase actions
+                const chuncks = this.chucnk.chunkText(file.code, 1000, 250);
 
-            // * supabase actions
-            const chuncks = this.chucnk.chunkText(f.code, 1000, 250);
+                let embeddings: number[][] = []
+                for (const c of chuncks) {
+                    const vector = await this.embedder.embed(c.text);
+                    embeddings.push(vector)
+                }
 
-            let embeddings: number[][] = []
-            for (const c of chuncks) {
-                const vector = await this.embedder.embed(c.text);
-                embeddings.push(vector)
-            }
+                if (embeddings.length !== chuncks.length) {
+                    failedFilesToUplad.push(f);
+                    continue;
+                }
 
-            if (embeddings.length !== chuncks.length) {
-                failedFilesToUplad.push(f);
-                continue;
-            }
+                const payload = chuncks.map((c, i) => ({
+                    chunk_index: c.index,
+                    content: c.text,
+                    start_pos: c.start,
+                    end_pos: c.end,
+                    token_count: this.tokenizer.tokenize(c.text).tokensLength,
+                    embedding: JSON.stringify(embeddings[i]),
+                    embedding_model: this.embedder.model,
+                }));
 
-            const payload = chuncks.map((c, i) => ({
-                chunk_index: c.index,
-                content: c.text,
-                start_pos: c.start,
-                end_pos: c.end,
-                token_count: this.tokenizer.tokenize(c.text).tokensLength,
-                embedding: JSON.stringify(embeddings[i]), 
-                embedding_model: this.embedder.model,
-            }));
-
-            const {error} = await this.supabase.rpc('document_chuncks', {
-                p_document_id: file.id,
-                p_chunks: payload,
-                p_user_id: userId
-            })
-            if(error) {
+                const {error} = await this.supabase.rpc('document_chuncks', {
+                    p_document_id: file.id,
+                    p_chunks: payload,
+                    p_user_id: userId
+                })
+                if(error) {
+                    failedFilesToUplad.push(f);
+                    continue;
+                }
+            } catch {
                 failedFilesToUplad.push(f);
                 continue;
             }
@@ -113,6 +120,32 @@ export class ProjectService implements IProjectService {
             success: successfullUpload, 
             failed: failedFilesToUplad 
         };
+    }
+
+    async getProject(userId: string, projectId: string): Promise<Project> {
+        return await this.projectRepo.getProject(userId, projectId);
+    }
+
+    // Sin owner: todos los proyectos con ese nombre. Con owner: el repo exacto (0 o 1).
+    async getProjectsByName(userId: string, projectName: string, owner?: string): Promise<Project[]> {
+        if (owner) {
+            const project = await this.projectRepo.getProjectByRepo(userId, owner, projectName);
+            return project ? [project] : [];
+        }
+        return await this.projectRepo.getProjectsByName(userId, projectName);
+    }
+
+    async getAllOwnerProjects(userId: string, owner: string): Promise<Project[]> {
+        return await this.projectRepo.getAllOwnerProjects(userId, owner);
+    }
+
+    async getAllUserProjects(userId: string): Promise<Project[]> {
+        return await this.projectRepo.getAllUserProjects(userId);
+    }
+
+    async deleteProject(projectId: string, userId: string): Promise<void> {
+        const fileIds = await this.projectRepo.deleteProject(projectId, userId);
+        await this.supabase.deleteDocuments(fileIds, userId);
     }
 
 }

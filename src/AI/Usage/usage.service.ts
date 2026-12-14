@@ -1,62 +1,62 @@
 import { RedisService } from "../../RedisService.js";
 import { UsageRepository } from "./usage.repository.js";
+import { Usage } from "./usage.entity.js";
+import { AppError } from "../../AppError.js";
+import { validate } from "../../common.dto.js";
+import { recordUsageDto, recordUsageSchema } from "./usage.dto.js";
 
-export interface UsageRecord {
-  userId: string;
-  model: string;
-  kind: "chat" | "embedding";
-  inputTokens: number;
-  outputTokens: number;
-  costUsd: number;
-  createdAt: Date;
+export type UsageRecord = recordUsageDto & { userId: string };
+
+export interface IUsageService {
+    recordUsage(record: UsageRecord): Promise<Usage>;
+    getUserUsage(userId: string): Promise<Usage[]>;
+    getTotalCost(userId: string): Promise<number>;
 }
 
-export class UsageService {
+export class UsageService implements IUsageService {
+
+    private readonly TOTAL_TTL = 300; // 5 min
 
     constructor(
         private readonly usageRepo: UsageRepository,
         private readonly redis: RedisService
     ){}
-    
+
+    private totalKey(userId: string) {
+        return `usage:total:${userId}`;
+    }
+
+    async recordUsage(record: UsageRecord): Promise<Usage> {
+        const { model, kind, costUsd } = validate(recordUsageSchema, record);
+
+        let usage: Usage;
+        try {
+            usage = await this.usageRepo.updateUsage(record.userId, model, costUsd);
+        } catch (e) {
+            if (!(e instanceof AppError) || e.statusCode !== 404) throw e;
+            try {
+                await this.usageRepo.createUsage(record.userId, model, kind);
+            } catch (err) {
+                if (!(err instanceof AppError) || err.statusCode !== 409) throw err;
+            }
+            usage = await this.usageRepo.updateUsage(record.userId, model, costUsd);
+        }
+
+        await this.redis.del(this.totalKey(record.userId));
+        return usage;
+    }
+
+    async getUserUsage(userId: string): Promise<Usage[]> {
+        return await this.usageRepo.getAllUsage(userId);
+    }
+
+    async getTotalCost(userId: string): Promise<number> {
+        const cached = await this.redis.get<number>(this.totalKey(userId));
+        if (cached !== null) return cached;
+
+        const usages = await this.usageRepo.getAllUsage(userId);
+        const total = usages.reduce((acc, u) => acc + u.costUsd, 0);
+        await this.redis.set(this.totalKey(userId), total, this.TOTAL_TTL);
+        return total;
+    }
 }
-
-/* CORE IDEA
-
-const PRICING: Record<string, { input: number; output: number }> = {
-  "grok-4-1-fast": { input: 0.2, output: 0.5 }, // ejemplo, verifica los precios actuales
-};
-
-export async function chatWithTracking(userId: string, messages: any[]) {
-  const model = "grok-4-1-fast";
-
-  // (opcional) pre-check con la estimación local
-  const estimated = estimatePromptTokens(messages);
-  await assertUserHasBudget(userId, estimated);
-
-  const res = await fetch("https://api.x.ai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.XAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ model, messages }),
-  });
-  const data = await res.json();
-
-  // Conteo REAL devuelto por la API
-  const { prompt_tokens, completion_tokens } = data.usage;
-  const p = PRICING[model];
-  const cost = (prompt_tokens * p.input + completion_tokens * p.output) / 1_000_000;
-
-  await saveUsage({
-    userId, model, kind: "chat",
-    inputTokens: prompt_tokens,
-    outputTokens: completion_tokens,
-    costUsd: cost,
-    createdAt: new Date(),
-  });
-
-  return data.choices[0].message.content;
-}
-  
-*/
