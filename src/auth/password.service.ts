@@ -1,7 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
-// scrypt nativo de Node: sin dependencias extra.
-// Formato guardado: scrypt$N$r$p$salt$hash (salt y hash en base64)
+// scrypt$N$r$p$salt$hash
 const N = 16384, R = 8, P = 1, KEYLEN = 64;
 
 function scryptAsync(password: string, salt: Buffer, keylen: number, opts: ScryptOptions): Promise<Buffer> {

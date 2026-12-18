@@ -42,7 +42,6 @@ export class ProjectService implements IProjectService {
     }> {
         const { owner, repo } = this.gitActions.parseUrl(url);
 
-        // validaciones antes de descargar el repo de GitHub
         const parsedProject = createProjectSchema.safeParse({ name: repo, repoOwner: owner });
         if (!parsedProject.success) throw new AppError(400, 'Invalid project data');
 
@@ -127,7 +126,6 @@ export class ProjectService implements IProjectService {
         return await this.projectRepo.getProject(userId, projectId);
     }
 
-    // Sin owner: todos los proyectos con ese nombre. Con owner: el repo exacto (0 o 1).
     async getProjectsByName(userId: string, projectName: string, owner?: string): Promise<Project[]> {
         if (owner) {
             const project = await this.projectRepo.getProjectByRepo(userId, owner, projectName);

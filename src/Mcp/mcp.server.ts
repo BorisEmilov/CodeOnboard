@@ -34,7 +34,7 @@ export class MCPServerClass {
 
     private normalizePrefix(prefix?: string): string | undefined {
         if (!prefix?.trim()) return undefined;
-        const clean = prefix.trim().replace(/^\.?\/+/, "").replace(/\/+$/, ""); // quita "./", "/" inicial y final
+        const clean = prefix.trim().replace(/^\.?\/+/, "").replace(/\/+$/, "");
         return clean ? `${clean}/` : undefined;
     }
 
@@ -42,7 +42,6 @@ export class MCPServerClass {
         return { content: [{ type: 'text' as const, text }], isError: true };
     }
 
-    // Ramas del proyecto (solo si es del usuario) con su nº de archivos
     private async getBranches(userId: string, projectId: string) {
         const branches = await this.db.branch.findMany({
             where: { projectId, project: { userId } },
@@ -52,7 +51,6 @@ export class MCPServerClass {
         return branches.map(b => ({ name: b.branchName, files: b._count.files, updatedAt: b.updatedAt.toISOString() }));
     }
 
-    // Metadatos del proyecto en markdown: contexto inicial del agente
     private async projectOverview(userId: string, projectId: string): Promise<string> {
         const project = await this.db.project.findFirst({
             where: { id: projectId, userId },
@@ -91,7 +89,6 @@ export class MCPServerClass {
         ].join('\n');
     }
 
-    // Convierte una lista de rutas en un árbol de texto (carpetas primero, orden alfabético)
     private renderTree(paths: string[]): string {
         type Dir = Map<string, Dir | null>;   // null = archivo
         const root: Dir = new Map();
@@ -372,7 +369,7 @@ export class MCPServerClass {
                     take: 200
                 });
 
-                const MAX_PER_FILE = 5;   // para que un archivo con muchas coincidencias no acapare el resultado
+                const MAX_PER_FILE = 5;
                 const needle = caseSensitive ? pattern : pattern.toLowerCase();
                 const results: { fileId: string, path: string, language: string, line: number, text: string }[] = [];
                 let truncated = files.length === 200;
@@ -468,7 +465,6 @@ export class MCPServerClass {
         this.server.registerResource(
             'tree',
             new ResourceTemplate('tree://{branch}', {
-                // cada rama indexada aparece como un resource listable
                 list: async () => ({
                     resources: (await this.getBranches(userId, projectId)).map(b => ({
                         uri: `tree://${encodeURIComponent(b.name)}`,
@@ -490,7 +486,7 @@ export class MCPServerClass {
             },
             async (uri, { branch }) => {
                 const raw = Array.isArray(branch) ? branch[0] : branch;
-                const branchName = validate(branchNameSchema, decodeURIComponent(raw ?? ''));   // "feature%2Fx" -> "feature/x"
+                const branchName = validate(branchNameSchema, decodeURIComponent(raw ?? ''));
 
                 const b = await this.branchRepo.getBranchByName(userId, projectId, branchName);
                 if (!b) throw new AppError(404, 'Branch not found');

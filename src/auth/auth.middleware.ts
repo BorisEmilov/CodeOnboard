@@ -10,7 +10,6 @@ declare global {
     }
 }
 
-// Uso: router.get("/projects", auth, handler)  ->  req.user.id / req.user.role
 export function createAuthMiddleware(tokens: TokenService): RequestHandler {
     return (req: Request, res: Response, next: NextFunction) => {
         const header = req.headers.authorization;

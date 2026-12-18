@@ -30,8 +30,6 @@ export class FileService implements IFileService {
         private readonly projectRepo: ProjectRepository
     ) { }
 
-    // La URL que manda el cliente debe ser la del repo del proyecto,
-    // si no se mezclarían archivos de otro repositorio en la rama.
     private repoFromUrl(url: string, project: Project): { owner: string, repo: string } {
         const { owner, repo } = this.gitActions.parseUrl(url);
         if (owner.toLowerCase() !== project.repoOwner.toLowerCase() || repo.toLowerCase() !== project.name.toLowerCase()) {
@@ -101,7 +99,6 @@ export class FileService implements IFileService {
 
                 if (await this.embedAndStore(project.id, newFile, userId)) successfullEmbedded++;
             } catch {
-                // archivo ya existente en la rama o fallo de embeddings: se sigue con el resto
                 continue;
             }
         }
@@ -136,7 +133,7 @@ export class FileService implements IFileService {
             fileRecord.set(f.path, f);
         }
 
-        // * new files (en GitHub pero no en la DB)
+        // * new files
 
         for (const c of changes.changed) {
             if (fileRecord.has(c.path)) continue;
@@ -162,13 +159,13 @@ export class FileService implements IFileService {
             }
         }
 
-        // * code update (archivos que ya existían y cambiaron de sha)
+        // * code update
 
         let deletedfilesNum = 0;
 
         for (const f of changes.changed) {
             const file = fileRecord.get(f.path);
-            if (file === undefined) continue;   // es nuevo, ya procesado arriba
+            if (file === undefined) continue;
             if (!file.id) {
                 withErrors.push(f);
                 continue;

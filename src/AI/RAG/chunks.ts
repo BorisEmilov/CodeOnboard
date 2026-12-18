@@ -10,11 +10,11 @@ export interface IChunk {
 export class Chuncks {
 
     private readonly CODE_SEPARATORS: RegExp[] = [
-        /\n(?=(export\s+)?(async\s+)?(function|class|interface|type|enum|const|let)\s)/g, // antes de una declaración top-level
-        /\n}\n/g,      // cierre de bloque en columna 0 (fin de función/clase)
-        /\n\s*\n/g,    // línea en blanco
-        /;\n|}\n/g,    // fin de sentencia o de bloque interno
-        /\n/g,         // cualquier fin de línea (último recurso)
+        /\n(?=(export\s+)?(async\s+)?(function|class|interface|type|enum|const|let)\s)/g,
+        /\n}\n/g,
+        /\n\s*\n/g,
+        /;\n|}\n/g,
+        /\n/g,
     ];
 
     private findCodeCut(window: string, minCut: number): number {

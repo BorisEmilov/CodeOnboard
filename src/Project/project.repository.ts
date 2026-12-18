@@ -41,7 +41,6 @@ export class ProjectRepository implements IProjectRepository {
         return new Project(result)
     }
 
-    // Puede haber varios: mismo nombre de repo con distinto owner (forks)
     async getProjectsByName(userId: string, projectName: string): Promise<Project[]> {
         const result = await this.db.project.findMany({
             where: { userId, name: { equals: projectName, mode: 'insensitive' } },
@@ -50,7 +49,6 @@ export class ProjectRepository implements IProjectRepository {
         return result.map(r => new Project(r));
     }
 
-    // owner + nombre identifican el repo en GitHub (sin distinguir mayúsculas, como GitHub)
     async getProjectByRepo(userId: string, owner: string, name: string): Promise<Project | null> {
         const result = await this.db.project.findFirst({
             where: {
@@ -79,7 +77,6 @@ export class ProjectRepository implements IProjectRepository {
         return result.map(r => new Project(r));
     }
 
-    // Devuelve los ids de los archivos borrados en cascada (para limpiar sus vectores en Supabase)
     async deleteProject(projectId: string, userId: string): Promise<string[]>{
         const project = await this.db.project.findFirst({where: {id: projectId}});
         if(!project) throw new AppError(404, 'Project not found');

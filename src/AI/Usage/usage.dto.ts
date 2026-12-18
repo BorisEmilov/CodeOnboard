@@ -13,7 +13,6 @@ export const updateUsageSchema = z.object({
 });
 export type updateUsageDto = z.infer<typeof updateUsageSchema>;
 
-// Registro de una llamada a un modelo (lo que se suma al acumulado)
 export const recordUsageSchema = createUsageSchema.extend({
     userId: z.uuid(),
     costUsd: z.number().nonnegative().finite(),

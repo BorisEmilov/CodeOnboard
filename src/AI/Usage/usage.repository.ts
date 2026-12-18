@@ -3,7 +3,6 @@ import { Usage } from "./usage.entity.js";
 import { PrismaService } from "../../PrismaService.js";
 import { AppError } from "../../AppError.js";
 
-// Una fila por (usuario, modelo) que acumula el coste en costUsd
 export interface IUsageRepository {
     createUsage(userId: string, model: string, kind: ModelKind): Promise<Usage>;
     getStoredUsage(userId: string, model: string): Promise<Usage>;

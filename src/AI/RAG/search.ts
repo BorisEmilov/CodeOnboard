@@ -71,7 +71,7 @@ export class SearchService {
         const hits: CodeHit[] = [];
         for(const r of rows) {
             const file = byId.get(r.document_id);
-            if(!file) continue;   // otra rama o archivo ya borrado en Prisma
+            if(!file) continue;
 
             hits.push({
                 fileId: file.id,

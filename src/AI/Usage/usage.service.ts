@@ -15,7 +15,7 @@ export interface IUsageService {
 
 export class UsageService implements IUsageService {
 
-    private readonly TOTAL_TTL = 300; // 5 min
+    private readonly TOTAL_TTL = 300;
 
     constructor(
         private readonly usageRepo: UsageRepository,

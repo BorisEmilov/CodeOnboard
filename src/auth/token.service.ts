@@ -20,16 +20,15 @@ export interface TokenPair {
     refreshToken: string;
 }
 
-// Refresh tokens en Redis: refresh:<userId>:<jti> -> "1" con TTL = vida del token.
-// Si el token no está en Redis, está revocado o ya se usó.
+// refresh:<userId>:<jti>
 export class TokenService {
     private readonly accessSecret: string;
     private readonly refreshSecret: string;
 
     constructor(
         private readonly redis: RedisService,
-        private readonly accessTtl = Number(process.env.JWT_ACCESS_TTL ?? 900),       // 15 min
-        private readonly refreshTtl = Number(process.env.JWT_REFRESH_TTL ?? 604800),  // 7 días
+        private readonly accessTtl = Number(process.env.JWT_ACCESS_TTL ?? 900),
+        private readonly refreshTtl = Number(process.env.JWT_REFRESH_TTL ?? 604800),
     ) {
         const a = process.env.JWT_ACCESS_SECRET, r = process.env.JWT_REFRESH_SECRET;
         if (!a || !r) throw new AppError(500, "JWT secrets are not defined");
@@ -64,7 +63,6 @@ export class TokenService {
         }
     }
 
-    // Valida el refresh token y lo consume (rotación): solo se puede usar una vez.
     async consumeRefresh(token: string): Promise<string> {
         let p: RefreshPayload;
         try {
@@ -77,8 +75,7 @@ export class TokenService {
 
         const deleted = await this.redis.client.del(this.key(p.sub, p.jti));
         if (deleted === 0) {
-            // Firma válida pero ya no está en Redis: alguien lo reutilizó.
-            // Se cierran todas las sesiones del usuario por seguridad.
+            // token reutilizado: se revocan todas las sesiones
             await this.revokeAll(p.sub);
             throw new AppError(401, "Refresh token revoked");
         }

@@ -15,8 +15,7 @@ export class SupabaseService extends SupabaseClient {
     });
   }
 
-  // Borra los documentos (y sus chunks por ON DELETE CASCADE) de los archivos indicados.
-  // En lotes para no superar el límite de longitud de la URL de PostgREST.
+  // en lotes por el límite de longitud de URL de PostgREST
   async deleteDocuments(fileIds: string[], userId: string): Promise<void> {
     const BATCH = 100;
     for (let i = 0; i < fileIds.length; i += BATCH) {

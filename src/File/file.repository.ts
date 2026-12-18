@@ -9,7 +9,6 @@ export interface IFileRepository {
     createFile(dto: createFileDto, branchId: string): Promise<File>
     findDocumentsByIds(ids: string[]): Promise<File[]>;
     getFileByPath(path: string, branchId: string, userOwnerId: string): Promise<File>;
-    // getFileByName(name: string, branchId: string): Promise<File>;
     getFileById(id: string, userId: string): Promise<File>;
     updateCode(fileId: string, f: updateFileDto, userOwnerId: string): Promise<File>;
     deleteFile(fileId: string, userOwnerId: string): Promise<void>;

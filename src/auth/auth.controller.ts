@@ -5,7 +5,6 @@ import { AuthService } from "./auth.service.js";
 import { registerSchema, loginSchema, refreshSchema } from "./auth.dto.js";
 import { AppError } from "../AppError.js";
 
-// Montar con: app.use("/auth", new AuthController(authService).router)
 export class AuthController {
     readonly router = Router();
 

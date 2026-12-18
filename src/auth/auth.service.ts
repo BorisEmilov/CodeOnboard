@@ -15,7 +15,7 @@ export interface IAuthService {
 }
 
 export class AuthService implements IAuthService {
-    // hash de relleno para que el login tarde lo mismo exista o no el email
+    // evita timing attacks si el email no existe
     private dummyHash: Promise<string>;
 
     constructor(
@@ -73,7 +73,6 @@ export class AuthService implements IAuthService {
         } catch {
             throw new AppError(401, "User not found");
         }
-        // se vuelve a leer el rol desde la DB por si cambió
         return this.tokens.issue(user.id, user.role);
     }
 }
