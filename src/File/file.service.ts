@@ -40,7 +40,7 @@ export class FileService implements IFileService {
         return { owner: project.repoOwner, repo: project.name };
     }
 
-    private async embedAndStore(file: File, userId: string): Promise<boolean> {
+    private async embedAndStore(projectId: string, file: File, userId: string): Promise<boolean> {
         const chuncks = this.chucnk.chunkText(file.code, 1000, 250);
 
         let embeddings: number[][] = []
@@ -62,6 +62,7 @@ export class FileService implements IFileService {
         }));
 
         const { error } = await this.supabase.rpc('document_chuncks', {
+            p_project_id: projectId,
             p_document_id: file.id,
             p_chunks: payload,
             p_user_id: userId
@@ -98,7 +99,7 @@ export class FileService implements IFileService {
                 const newFile = await this.fileRepo.createFile(dto.data, branch.id);
                 files.push(newFile);
 
-                if (await this.embedAndStore(newFile, userId)) successfullEmbedded++;
+                if (await this.embedAndStore(project.id, newFile, userId)) successfullEmbedded++;
             } catch {
                 // archivo ya existente en la rama o fallo de embeddings: se sigue con el resto
                 continue;
@@ -155,7 +156,7 @@ export class FileService implements IFileService {
             try {
                 const newFile = await this.fileRepo.createFile(dto.data, dbFiles.id);
                 newFiles.push(newFile);
-                if (!(await this.embedAndStore(newFile, userId))) failedToCreate.push(c);
+                if (!(await this.embedAndStore(project.id, newFile, userId))) failedToCreate.push(c);
             } catch {
                 failedToCreate.push(c);
             }
@@ -196,7 +197,7 @@ export class FileService implements IFileService {
         let reEmbedded = 0;
         for (const f of changedFile) {
             try {
-                if (await this.embedAndStore(f, userId)) {
+                if (await this.embedAndStore(project.id, f, userId)) {
                     reEmbedded++;
                     continue;
                 }

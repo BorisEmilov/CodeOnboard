@@ -52,7 +52,6 @@ export class BranchRepository implements IBranchRepository {
         return new Branch(response)
     }
 
-    // Devuelve los ids de los archivos borrados en cascada (para limpiar sus vectores en Supabase)
     async deleteBranch(userId: string, branchId: string): Promise<string[]> {
         const response = await this.db.branch.findFirst({
             where: {id: branchId},

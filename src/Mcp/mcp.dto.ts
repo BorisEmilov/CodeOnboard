@@ -12,3 +12,4 @@ export type listFilesDto = z.infer<typeof listFilesSchema>;
 export const fileIdShape = {fileId: z.uuid()};
 export const fileIdSchema = z.object(fileIdShape);
 export type fileIdDto = z.infer<typeof fileIdSchema>;
+
