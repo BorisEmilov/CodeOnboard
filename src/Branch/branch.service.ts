@@ -1,3 +1,5 @@
+import { ModelKind } from "@prisma/client";
+import { UsageService } from "../AI/Usage/usage.service.js";
 import { Chuncks } from "../AI/RAG/chunks.js"
 import { Embedder } from "../AI/RAG/embedder.js"
 import { Tokenizer } from "../AI/RAG/tokenizer.js"
@@ -31,7 +33,8 @@ export class BranchService implements IBranchService {
         private readonly chucnk: Chuncks,
         private readonly embedder: Embedder,
         private readonly tokenizer: Tokenizer,
-        private readonly supabase: SupabaseService
+        private readonly supabase: SupabaseService,
+        private readonly usage: UsageService
     ) { }
 
     async newBranch(projectId: string, userId: string, branch: string): Promise<{
@@ -72,6 +75,7 @@ export class BranchService implements IBranchService {
                     const vector = await this.embedder.embed(c.text);
                     embeddings.push(vector)
                 }
+                if (embeddings.length) await this.usage.track({ userId, model: this.embedder.model, kind: ModelKind.embedding, costUsd: 0, requests: embeddings.length });
 
                 if (embeddings.length !== chuncks.length) {
                     failedFilesToUplad.push(newFile);

@@ -16,5 +16,6 @@ export type updateUsageDto = z.infer<typeof updateUsageSchema>;
 export const recordUsageSchema = createUsageSchema.extend({
     userId: z.uuid(),
     costUsd: z.number().nonnegative().finite(),
+    requests: z.number().int().min(1).max(100_000).default(1),
 });
-export type recordUsageDto = Omit<z.infer<typeof recordUsageSchema>, "userId">;
+export type recordUsageDto = Omit<z.input<typeof recordUsageSchema>, "userId">;

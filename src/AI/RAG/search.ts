@@ -2,6 +2,8 @@ import { AppError } from "../../AppError.js";
 import { PrismaService } from "../../PrismaService.js";
 import { SupabaseService } from "../../SupabaseService.js";
 import { Embedder } from "./embedder.js";
+import { ModelKind } from "@prisma/client";
+import { UsageService } from "../Usage/usage.service.js";
 
 interface MatchRow {
     id: number
@@ -30,7 +32,8 @@ export class SearchService {
     constructor(
         private readonly db: PrismaService,
         private readonly supabase: SupabaseService,
-        private readonly embedder: Embedder
+        private readonly embedder: Embedder,
+        private readonly usage: UsageService
     ){}
 
     async hybridSerach(
@@ -40,6 +43,7 @@ export class SearchService {
         conf: {threshold: number, count: number, branch?: string}
     ): Promise<CodeHit[]> {
         const queryEmbeddings = await this.embedder.embed(query);
+        await this.usage.track({ userId, model: this.embedder.model, kind: ModelKind.embedding, costUsd: 0, requests: 1 });
 
         const matchCount = conf.branch ? Math.min(conf.count * 4, 200) : conf.count;
 

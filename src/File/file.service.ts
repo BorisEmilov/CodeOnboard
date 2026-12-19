@@ -1,3 +1,5 @@
+import { ModelKind } from "@prisma/client";
+import { UsageService } from "../AI/Usage/usage.service.js";
 import { BranchRepository } from "../Branch/branch.repository.js";
 import { GithubActions, RepoChanges, RepoFile } from "../githubActions/github.actions.js";
 import { FileRepository } from "./file.repository.js";
@@ -27,7 +29,8 @@ export class FileService implements IFileService {
         private readonly embedder: Embedder,
         private readonly tokenizer: Tokenizer,
         private readonly supabase: SupabaseService,
-        private readonly projectRepo: ProjectRepository
+        private readonly projectRepo: ProjectRepository,
+        private readonly usage: UsageService
     ) { }
 
     private repoFromUrl(url: string, project: Project): { owner: string, repo: string } {
@@ -46,6 +49,7 @@ export class FileService implements IFileService {
             const vector = await this.embedder.embed(c.text);
             embeddings.push(vector)
         }
+        if (embeddings.length) await this.usage.track({ userId, model: this.embedder.model, kind: ModelKind.embedding, costUsd: 0, requests: embeddings.length });
 
         if (embeddings.length !== chuncks.length) return false;
 

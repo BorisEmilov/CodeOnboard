@@ -7,7 +7,7 @@ export interface IUsageRepository {
     createUsage(userId: string, model: string, kind: ModelKind): Promise<Usage>;
     getStoredUsage(userId: string, model: string): Promise<Usage>;
     getAllUsage(userId: string): Promise<Usage[]>;
-    updateUsage(userId: string, model: string, cost: number): Promise<Usage>;
+    updateUsage(userId: string, model: string, cost: number, requests?: number): Promise<Usage>;
 }
 
 export class UsageRepository implements IUsageRepository {
@@ -42,11 +42,11 @@ export class UsageRepository implements IUsageRepository {
         return usages.map(u => new Usage(u));
     }
 
-    async updateUsage(userId: string, model: string, cost: number): Promise<Usage> {
+    async updateUsage(userId: string, model: string, cost: number, requests = 1): Promise<Usage> {
         try {
             const usage = await this.db.usage.update({
                 where: { userId_model: { userId, model } },
-                data: { costUsd: { increment: cost } }
+                data: { costUsd: { increment: cost }, requests: { increment: requests } }
             });
             return new Usage(usage);
         } catch (e) {

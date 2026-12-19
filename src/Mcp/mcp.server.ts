@@ -1,32 +1,16 @@
-import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp";
-import { startsWith, z } from 'zod';
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from 'zod';
 import { SearchService } from "../AI/RAG/search.js";
-import { SupabaseService } from "../SupabaseService.js";
 import { branchNameSchema, uuidSchema, validate } from "../common.dto.js";
 import { PrismaService } from "../PrismaService.js";
 import { FileRepository } from "../File/file.repository.js";
 import { BranchRepository } from "../Branch/branch.repository.js";
 import { AppError } from "../AppError.js";
-import { _startsWith } from "zod/v4/core";
-import { fileIdParamsSchema } from "../File/file.dto.js";
-import { branchIdParamsSchema } from "../Branch/branch.dto.js";
-
-
-export interface FileSumary {
-    id: string
-    path: string
-    language: string
-}
-
-export interface FileDetail extends FileSumary {
-    code: string
-}
 
 export class MCPServerClass {
     constructor(
         private readonly server: McpServer,
         private readonly search: SearchService,
-        private readonly supabase: SupabaseService,
         private readonly fileRepo: FileRepository,
         private readonly db: PrismaService,
         private readonly branchRepo: BranchRepository
@@ -177,11 +161,16 @@ export class MCPServerClass {
             'list_files',
             {
                 title: 'List Files',
-                description: 'Repo structure based on id, files path and programing language',
+                description:
+                    'List the indexed files of a branch (fileId, path, language), without their code. ' +
+                    'Filter by folder with pathPrefix and by language. Use read_file to read one.',
                 inputSchema: {
-                    branch: z.string().min(3),
-                    pathPrefix: z.string().optional(),
-                    language: z.string().optional()
+                    branch: branchNameSchema
+                        .describe('Branch to list (see list_branches)'),
+                    pathPrefix: z.string().max(4096).optional()
+                        .describe('Only files under this folder, e.g. src/auth'),
+                    language: z.string().trim().min(1).max(50).optional()
+                        .describe('Only files of this language, e.g. typescript')
                 },
                 outputSchema: {
                     results: z.array(z.object({
@@ -189,36 +178,33 @@ export class MCPServerClass {
                         path: z.string(),
                         language: z.string()
                     }))
-                }
+                },
+                annotations: { readOnlyHint: true, openWorldHint: false }
             },
             async ({ branch, pathPrefix, language }) => {
+                const b = await this.branchRepo.getBranchByName(userId, projectId, branch);
+                if (!b) return this.fail(`Branch "${branch}" not found in this project`);
+
                 const prefix = this.normalizePrefix(pathPrefix);
-                const project = await this.db.project.findUnique({ where: { id: projectId, userId } });
-                if(!project) return { content: [{type: 'text', text: 'Project not found'}], isError: true };
-                const branchFound = await this.db.branch.findFirst({ where: { branchName: branch, projectId: project?.id } });
-                if(!branchFound) return { content: [{type: 'text', text: 'Branch not found'}], isError: true };
-                const result = await this.db.file.findMany({
+                const files = await this.db.file.findMany({
                     where: {
-                        branchId: branchFound?.id,
-                        language,
-                        path: prefix ? {startsWith: prefix} : undefined
-                    }
+                        branchId: b.id,
+                        ...(language ? { language } : {}),
+                        ...(prefix ? { path: { startsWith: prefix } } : {})
+                    },
+                    select: { id: true, path: true, language: true },
+                    orderBy: { path: 'asc' }
                 });
-                const responseObj = result.map((r) => ({
-                    fileId: r.id,
-                    path: r.path,
-                    language: r.language
-                }))
-                const text = result.length === 0
-                    ? 'No relevant files found'
-                    : result.map((r) =>
-                        `## ${r.branchId}:${r.id}:${r.fileName}:${r.path}`
-                    ).join('\n')
+                const results = files.map(f => ({ fileId: f.id, path: f.path, language: f.language }));
+
+                const text = results.length === 0
+                    ? 'No files found'
+                    : results.map(r => `${r.path} (${r.language}, fileId: ${r.fileId})`).join('\n');
 
                 return {
-                    content: [{type: 'text', text}],
-                    structuredContent: { results: responseObj }
-                }
+                    content: [{ type: 'text', text }],
+                    structuredContent: { results }
+                };
             }
         )
 

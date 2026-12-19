@@ -6,6 +6,7 @@ export interface IUsage {
     model: string
     kind: ModelKind
     costUsd: number
+    requests: number
     createdAt: Date
     updatedAt: Date
 }
@@ -16,6 +17,7 @@ export class Usage {
     public model!: string
     public kind!: ModelKind
     public costUsd!: number
+    public requests!: number
     public createdAt!: Date
     public updatedAt!: Date
 

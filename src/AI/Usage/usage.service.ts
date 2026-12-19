@@ -9,6 +9,7 @@ export type UsageRecord = recordUsageDto & { userId: string };
 
 export interface IUsageService {
     recordUsage(record: UsageRecord): Promise<Usage>;
+    track(record: UsageRecord): Promise<void>;
     getUserUsage(userId: string): Promise<Usage[]>;
     getTotalCost(userId: string): Promise<number>;
 }
@@ -27,11 +28,11 @@ export class UsageService implements IUsageService {
     }
 
     async recordUsage(record: UsageRecord): Promise<Usage> {
-        const { model, kind, costUsd } = validate(recordUsageSchema, record);
+        const { model, kind, costUsd, requests } = validate(recordUsageSchema, record);
 
         let usage: Usage;
         try {
-            usage = await this.usageRepo.updateUsage(record.userId, model, costUsd);
+            usage = await this.usageRepo.updateUsage(record.userId, model, costUsd, requests);
         } catch (e) {
             if (!(e instanceof AppError) || e.statusCode !== 404) throw e;
             try {
@@ -39,11 +40,19 @@ export class UsageService implements IUsageService {
             } catch (err) {
                 if (!(err instanceof AppError) || err.statusCode !== 409) throw err;
             }
-            usage = await this.usageRepo.updateUsage(record.userId, model, costUsd);
+            usage = await this.usageRepo.updateUsage(record.userId, model, costUsd, requests);
         }
 
         await this.redis.del(this.totalKey(record.userId));
         return usage;
+    }
+
+    async track(record: UsageRecord): Promise<void> {
+        try {
+            await this.recordUsage(record);
+        } catch (e) {
+            console.error('Usage tracking failed', e);
+        }
     }
 
     async getUserUsage(userId: string): Promise<Usage[]> {
